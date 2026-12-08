@@ -1,0 +1,53 @@
+# =============================================================================
+# AI 伴侣 · MySQL 8 生产参数
+# 落地路径：/etc/mysql/mysql.conf.d/zz-ai-partner.cnf
+# 由 deploy/setup-mysql.sh 自动安装；改完执行 sudo systemctl restart mysql
+#
+# 为什么用 drop-in 而不是改 mysqld.cnf：
+#   Ubuntu 的 /etc/mysql/my.cnf 会 !includedir 整个 mysql.conf.d/ 目录，
+#   放独立文件升级时不会被包管理器覆盖，也方便整体回滚。
+#   zz- 前缀保证排序在各发行版默认文件之后，同名参数以本文件为准。
+# =============================================================================
+
+[mysqld]
+
+# ---------- 网络：只给本机用 ----------
+# 应用与 MySQL 同机，3306 绝不对外（防火墙也只放行 22/80）。
+bind-address = 127.0.0.1
+# MySQL 8 默认还会开 X Protocol(33060)，单独绑定，避免绕过上面的限制
+mysqlx-bind-address = 127.0.0.1
+
+# 关掉反解 DNS：容器/虚拟机里常见的 "unauthenticated user" 慢连接就是它导致的
+skip-name-resolve
+
+# ---------- 字符集 ----------
+# emoji 必须 utf8mb4（女友回复里几乎必然出现）；
+# 排序规则交给 CREATE DATABASE 指定，这里不写死，兼容 MySQL 5.7/8.x 差异。
+character-set-server = utf8mb4
+
+# ---------- 内存（按 4 GB 虚拟机给的预算） ----------
+# 本项目数据量小、并发低，512M Buffer Pool 足够；剩下内存留给
+# gunicorn(3×~120M) + Celery(2×~180M) + Redis(≤256M) + 系统。
+innodb_buffer_pool_size = 512M
+innodb_buffer_pool_instances = 1
+
+# 每次提交都刷盘（=1）最安全但写延迟高；本机单机部署、断电最多丢 1 秒，
+# 取 2 换取发消息写库更跟手。
+innodb_flush_log_at_trx_commit = 2
+
+# 连接上限：3 gunicorn worker × 4 线程 + 2 Celery 子进程，远小于 120，
+# 留余量给运维工具，同时防止被打满时 MySQL 直接 OOM。
+max_connections = 120
+
+# 单条消息最长 2000 字，GROUP BY 产生的临时表很小；限住防止一条 SQL 吃光内存
+tmp_table_size = 32M
+max_heap_table_size = 32M
+
+# ---------- 日志与磁盘（20 GB 盘） ----------
+# 单机没有从库，binlog 只是白占空间（MySQL 8 默认开启）。
+# 若将来要做时间点恢复(PITR)或主从，删掉这行并配 expire_logs_days。
+skip-log-bin
+
+slow_query_log = 1
+slow_query_log_file = /var/log/mysql/ai-partner-slow.log
+long_query_time = 1

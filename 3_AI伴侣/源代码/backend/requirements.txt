@@ -1,0 +1,20 @@
+Django==5.1.4
+djangorestframework==3.15.2
+
+# 生产 WSGI 服务器（Linux / 被 Nginx 反代；Windows 不适用，本地开发用 runserver）
+gunicorn==23.0.0
+
+celery==5.4.0
+redis==5.2.1
+
+# MySQL 驱动：PyMySQL 纯 Python 实现，免编译（config/__init__.py 里 install_as_MySQLdb）
+PyMySQL==1.1.1
+# MySQL 8 默认认证插件 caching_sha2_password 在非 TLS 连接下需要 RSA 公钥交换，
+# PyMySQL 依赖这个包实现；不装会报 "cryptography package is required"。
+# 连远端 MySQL（宿主机/云）时几乎必然用到。
+cryptography>=43.0,<46
+
+python-dotenv==1.0.1
+
+langchain-core==0.3.29
+langchain-openai==0.3.0

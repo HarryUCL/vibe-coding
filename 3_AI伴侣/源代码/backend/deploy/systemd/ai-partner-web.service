@@ -1,0 +1,42 @@
+# =============================================================================
+# AI 伴侣 · Django 应用服务（gunicorn）
+# 落地路径：/etc/systemd/system/ai-partner-web.service
+# 启用：sudo systemctl daemon-reload && sudo systemctl enable --now ai-partner-web
+# =============================================================================
+[Unit]
+Description=AI Partner - Django API (gunicorn)
+Documentation=file:///opt/ai_partner/backend/deploy/README.md
+After=network-online.target
+Wants=network-online.target
+# MySQL / Redis 用 After 而非 Requires：
+# 各发行版单元名不同（mysql.service / mysqld.service、redis-server.service / redis.service），
+# 写错会导致服务直接起不来。前提是二者已 systemctl enable，开机自启。
+After=mysql.service mysqld.service redis-server.service redis.service
+
+[Service]
+Type=simple
+User=aipartner
+Group=www-data
+UMask=002
+WorkingDirectory=/opt/ai_partner/backend
+EnvironmentFile=/etc/ai-partner/ai-partner.env
+Environment=PYTHONUNBUFFERED=1
+Environment=PATH=/opt/ai_partner/backend/.venv/bin:/usr/local/bin:/usr/bin:/bin
+
+# gthread：接口以数据库/Redis I/O 为主，线程模型比多进程更省内存
+# 只监听 127.0.0.1，外部一律经 Nginx
+ExecStart=/opt/ai_partner/backend/.venv/bin/gunicorn config.wsgi:application --bind 127.0.0.1:8000 --workers 3 --worker-class gthread --threads 4 --timeout 60 --graceful-timeout 30 --keep-alive 5 --max-requests 1000 --max-requests-jitter 100 --access-logfile - --error-logfile -
+
+Restart=always
+RestartSec=3
+LimitNOFILE=65535
+
+# 基础加固：只允许写自己的目录
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/opt/ai_partner/backend/media /opt/ai_partner/backend/staticfiles
+
+[Install]
+WantedBy=multi-user.target

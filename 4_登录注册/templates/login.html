@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}登录{% endblock %}
+{% block content %}
+  <h1>登录</h1>
+  <p class="subtitle">欢迎回来，请输入账号</p>
+  {% if error %}<div class="error">{{ error }}</div>{% endif %}
+  <form method="post" action="/login">
+    <label for="username">用户名</label>
+    <input type="text" id="username" name="username" required autofocus>
+
+    <label for="password">密码</label>
+    <input type="password" id="password" name="password" required>
+
+    <button type="submit">登录</button>
+  </form>
+  <p class="link">还没有账号？<a href="/register">去注册</a></p>
+{% endblock %}

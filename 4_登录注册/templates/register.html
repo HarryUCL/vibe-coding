@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}注册{% endblock %}
+{% block content %}
+  <h1>注册</h1>
+  <p class="subtitle">只需用户名和秘钥即可</p>
+  {% if error %}<div class="error">{{ error }}</div>{% endif %}
+  <form method="post" action="/register">
+    <label for="username">用户名（你的名字）</label>
+    <input type="text" id="username" name="username" required autofocus>
+
+    <label for="secret">秘钥</label>
+    <input type="password" id="secret" name="secret" required>
+
+    <button type="submit">注册</button>
+  </form>
+  <p class="link">已有账号？<a href="/login">去登录</a></p>
+{% endblock %}

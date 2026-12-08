@@ -1,0 +1,17 @@
+{
+  "name": "ai-partner-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AI 伴侣 前端（原生 TypeScript + HTML + CSS，无框架）",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "watch": "tsc -p tsconfig.json --watch --preserveWatchOutput",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.49.0",
+    "typescript": "^5.6.3"
+  }
+}

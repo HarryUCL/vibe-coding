@@ -1,0 +1,43 @@
+# =============================================================================
+# AI 伴侣 · Celery Beat（可选，当前**不需要启动**）
+# 落地路径：/etc/systemd/system/ai-partner-celery-beat.service
+#
+# 为什么默认不启用：
+#   当前项目没有任何周期任务 —— 长期记忆抽取由「每 N 条回复」事件触发
+#   （tasks/chat.py::_maybe_schedule_memory_extraction），不依赖定时器。
+#   此时启动 beat 只是空转，反而多一个进程要维护。
+#
+# 什么时候才启用：
+#   二期做「她主动来找你说话」（如每天早安/深夜关心/纪念日提醒）时，
+#   在 config/celery.py 里加 beat_schedule，然后：
+#     sudo systemctl daemon-reload
+#     sudo systemctl enable --now ai-partner-celery-beat
+# =============================================================================
+[Unit]
+Description=AI Partner - Celery Beat (optional)
+Documentation=file:///opt/ai_partner/backend/deploy/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=aipartner
+Group=www-data
+UMask=002
+WorkingDirectory=/opt/ai_partner/backend
+EnvironmentFile=/etc/ai-partner/ai-partner.env
+Environment=PYTHONUNBUFFERED=1
+Environment=PATH=/opt/ai_partner/backend/.venv/bin:/usr/local/bin:/usr/bin:/bin
+# 同一时刻只允许一个 beat，否则任务会被重复投递
+StateDirectory=ai-partner
+ExecStart=/opt/ai_partner/backend/.venv/bin/celery -A config beat --loglevel=info --schedule=/var/lib/ai-partner/celerybeat-schedule
+
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

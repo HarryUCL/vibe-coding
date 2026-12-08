@@ -1,0 +1,46 @@
+# =============================================================================
+# AI 伴侣 · Celery Worker（AI 回复生成 + 长期记忆抽取）
+# 落地路径：/etc/systemd/system/ai-partner-celery.service
+# 启用：sudo systemctl daemon-reload && sudo systemctl enable --now ai-partner-celery
+#
+# 为什么 concurrency=2：
+#   - 1 个进程时，多人同时对话会排队，AI 回复变慢；
+#   - 再高也没意义——瓶颈在 LLM 的网络往返，不在 CPU。
+#   回复顺序由前端「串行轮询队列」保证，与 worker 并发数无关。
+# =============================================================================
+[Unit]
+Description=AI Partner - Celery Worker
+Documentation=file:///opt/ai_partner/backend/deploy/README.md
+After=network-online.target
+Wants=network-online.target
+After=mysql.service mysqld.service redis-server.service redis.service
+
+[Service]
+Type=simple
+User=aipartner
+Group=www-data
+UMask=002
+WorkingDirectory=/opt/ai_partner/backend
+EnvironmentFile=/etc/ai-partner/ai-partner.env
+Environment=PYTHONUNBUFFERED=1
+Environment=PATH=/opt/ai_partner/backend/.venv/bin:/usr/local/bin:/usr/bin:/bin
+
+# %%h 是 systemd 转义，传给 celery 的是 %h（主机名）
+ExecStart=/opt/ai_partner/backend/.venv/bin/celery -A config worker --loglevel=info --concurrency=2 --max-tasks-per-child=200 --time-limit=120 --soft-time-limit=100 --hostname=worker@%%h
+
+# 优雅退出：正在生成的回复会先写完再退（配合 settings 里 acks_late）
+KillSignal=SIGTERM
+TimeoutStopSec=120
+
+Restart=always
+RestartSec=5
+LimitNOFILE=65535
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/opt/ai_partner/backend/media /opt/ai_partner/backend/staticfiles
+
+[Install]
+WantedBy=multi-user.target
